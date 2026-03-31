@@ -1,0 +1,1328 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>滴滴打车 - 乘客端</title>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .app-container {
+            max-width: 430px;
+            margin: 0 auto;
+            height: 100vh;
+            background: #fff;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+        
+        /* 地图区域 */
+        #map {
+            flex: 1;
+            min-height: 50%;
+        }
+        
+        /* 底部面板 */
+        .bottom-panel {
+            background: #fff;
+            border-radius: 20px 20px 0 0;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.1);
+            padding: 20px;
+            position: relative;
+            z-index: 1000;
+        }
+        
+        .panel-header {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+        
+        .panel-header::before {
+            content: '';
+            display: block;
+            width: 40px;
+            height: 4px;
+            background: #ddd;
+            border-radius: 2px;
+            margin: 0 auto 15px;
+        }
+        
+        /* 地址输入 */
+        .address-inputs {
+            margin-bottom: 20px;
+        }
+        
+        .address-row {
+            display: flex;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        
+        .address-row:last-child {
+            border-bottom: none;
+        }
+        
+        .address-icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            margin-right: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: #fff;
+            font-weight: bold;
+        }
+        
+        .address-icon.pickup {
+            background: #4CAF50;
+        }
+        
+        .address-icon.dropoff {
+            background: #FF5722;
+        }
+        
+        .address-input {
+            flex: 1;
+            border: none;
+            font-size: 16px;
+            outline: none;
+            background: transparent;
+        }
+        
+        .address-input::placeholder {
+            color: #999;
+        }
+        
+        /* 搜索候选下拉框 */
+        .search-suggestions {
+            position: absolute;
+            left: 0;
+            right: 0;
+            background: #fff;
+            border-radius: 0 0 12px 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+            z-index: 2000;
+            max-height: 260px;
+            overflow-y: auto;
+            display: none;
+        }
+        .search-suggestions.show {
+            display: block;
+        }
+        .suggestion-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 16px;
+            border-bottom: 1px solid #f5f5f5;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+        .suggestion-item:hover, .suggestion-item:active {
+            background: #FFF3E0;
+        }
+        .suggestion-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #f5f5f5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 12px;
+            flex-shrink: 0;
+            font-size: 16px;
+        }
+        .suggestion-text {
+            flex: 1;
+            overflow: hidden;
+        }
+        .suggestion-name {
+            font-size: 15px;
+            color: #333;
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .suggestion-addr {
+            font-size: 12px;
+            color: #999;
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        /* 距离 & 时间标签 */
+        .route-info-bar {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            padding: 8px 0 4px;
+            margin-bottom: 8px;
+        }
+        .route-info-bar.show { display: flex; }
+        .route-tag {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 13px;
+            color: #666;
+            background: #f5f5f5;
+            padding: 4px 10px;
+            border-radius: 20px;
+        }
+        .route-tag span { font-weight: 600; color: #FF6B00; }
+        /* 地址输入区域 相对定位包裹 */
+        .address-inputs {
+            position: relative;
+        }
+
+        .vehicle-types {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+        }
+        
+        .vehicle-type {
+            min-width: 100px;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .vehicle-type:hover,
+        .vehicle-type.active {
+            border-color: #FF6B00;
+            background: #FFF3E0;
+        }
+        
+        .vehicle-icon {
+            font-size: 32px;
+            margin-bottom: 5px;
+        }
+        
+        .vehicle-name {
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 3px;
+        }
+        
+        .vehicle-price {
+            font-size: 16px;
+            color: #FF6B00;
+            font-weight: bold;
+        }
+        
+        /* 叫车按钮 */
+        .call-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #FF6B00 0%, #FF8E00 100%);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .call-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(255, 107, 0, 0.4);
+        }
+        
+        .call-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        /* 顶部导航 */
+        .top-nav {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 1001;
+            background: linear-gradient(to bottom, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0) 100%);
+        }
+        
+        .menu-btn, .profile-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #fff;
+            border: none;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+        
+        /* 侧边菜单 */
+        .side-menu {
+            position: fixed;
+            top: 0;
+            left: -300px;
+            width: 300px;
+            height: 100vh;
+            background: #fff;
+            z-index: 2000;
+            transition: left 0.3s;
+            box-shadow: 2px 0 20px rgba(0,0,0,0.1);
+        }
+        
+        .side-menu.open {
+            left: 0;
+        }
+        
+        .menu-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1999;
+            display: none;
+        }
+        
+        .menu-overlay.show {
+            display: block;
+        }
+        
+        .menu-header {
+            padding: 30px 20px;
+            background: linear-gradient(135deg, #FF6B00 0%, #FF8E00 100%);
+            color: #fff;
+        }
+        
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        
+        .user-avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+        }
+        
+        .user-details h3 {
+            font-size: 18px;
+            margin-bottom: 5px;
+        }
+        
+        .user-details p {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .menu-items {
+            padding: 20px 0;
+        }
+        
+        .menu-item {
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .menu-item:hover {
+            background: #f5f5f5;
+        }
+        
+        .menu-item-icon {
+            width: 24px;
+            font-size: 20px;
+            text-align: center;
+        }
+        
+        /* 登录/注册弹窗 */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 3000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal.show {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: #fff;
+            border-radius: 20px;
+            padding: 30px;
+            width: 90%;
+            max-width: 350px;
+        }
+        
+        .modal-title {
+            text-align: center;
+            font-size: 24px;
+            margin-bottom: 25px;
+            color: #333;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .form-input {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+        
+        .form-input:focus {
+            border-color: #FF6B00;
+        }
+        
+        .form-btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #FF6B00 0%, #FF8E00 100%);
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        
+        .form-switch {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .form-switch a {
+            color: #FF6B00;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        
+        /* 订单状态面板 */
+        .order-status-panel {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #fff;
+            border-radius: 20px 20px 0 0;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+            padding: 20px;
+            z-index: 1500;
+            transform: translateY(100%);
+            transition: transform 0.3s;
+            max-width: 430px;
+            margin: 0 auto;
+        }
+        
+        .order-status-panel.show {
+            transform: translateY(0);
+        }
+        
+        .status-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .status-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .status-subtitle {
+            font-size: 14px;
+            color: #999;
+        }
+        
+        .driver-info {
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+        
+        .driver-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: #FF6B00;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: #fff;
+            margin-right: 15px;
+        }
+        
+        .driver-details h4 {
+            font-size: 16px;
+            margin-bottom: 3px;
+        }
+        
+        .driver-details p {
+            font-size: 13px;
+            color: #666;
+        }
+        
+        .driver-rating {
+            color: #FFC107;
+        }
+        
+        .vehicle-info {
+            margin-left: auto;
+            text-align: right;
+        }
+        
+        .vehicle-plate {
+            font-size: 14px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 3px;
+        }
+        
+        .vehicle-model {
+            font-size: 12px;
+            color: #999;
+        }
+        
+        .action-btns {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .action-btn {
+            flex: 1;
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            font-size: 14px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        
+        .action-btn.primary {
+            background: #FF6B00;
+            color: #fff;
+        }
+        
+        .action-btn.secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+        
+        /* 隐藏类 */
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <!-- 顶部导航 -->
+        <div class="top-nav">
+            <button class="menu-btn" onclick="toggleMenu()">☰</button>
+            <button class="profile-btn" onclick="showLoginModal()">👤</button>
+        </div>
+        
+        <!-- 地图 -->
+        <div id="map"></div>
+        
+        <!-- 底部面板 -->
+        <div class="bottom-panel" id="bookingPanel">
+            <div class="panel-header">
+                <h3>想去哪里？</h3>
+            </div>
+            
+            <div class="address-inputs">
+                <div class="address-row">
+                    <div class="address-icon pickup">起</div>
+                    <input type="text" class="address-input" id="pickupInput" placeholder="请输入上车地点" autocomplete="off">
+                </div>
+                <div class="address-row">
+                    <div class="address-icon dropoff">终</div>
+                    <input type="text" class="address-input" id="dropoffInput" placeholder="请输入目的地" autocomplete="off">
+                </div>
+                <!-- 搜索候选下拉框 -->
+                <div class="search-suggestions" id="searchSuggestions"></div>
+            </div>
+            
+            <!-- 路程 & 时间信息栏 -->
+            <div class="route-info-bar" id="routeInfoBar">
+                <div class="route-tag">🛣 距离 <span id="routeDistance">--</span></div>
+                <div class="route-tag">⏱ 约 <span id="routeTime">--</span></div>
+            </div>
+
+            
+            <div class="vehicle-types" id="vehicleTypes">
+                <div class="vehicle-type active" data-type="economy">
+                    <div class="vehicle-icon">🚗</div>
+                    <div class="vehicle-name">经济型</div>
+                    <div class="vehicle-price">¥--</div>
+                </div>
+                <div class="vehicle-type" data-type="comfort">
+                    <div class="vehicle-icon">🚙</div>
+                    <div class="vehicle-name">舒适型</div>
+                    <div class="vehicle-price">¥--</div>
+                </div>
+                <div class="vehicle-type" data-type="business">
+                    <div class="vehicle-icon">🚕</div>
+                    <div class="vehicle-name">商务型</div>
+                    <div class="vehicle-price">¥--</div>
+                </div>
+            </div>
+            
+            <button class="call-btn" id="callBtn" onclick="callTaxi()">立即叫车</button>
+        </div>
+        
+        <!-- 订单状态面板 -->
+        <div class="order-status-panel" id="orderStatusPanel">
+            <div class="status-header">
+                <div class="status-title" id="statusTitle">正在寻找司机...</div>
+                <div class="status-subtitle" id="statusSubtitle">已等待 0 秒</div>
+            </div>
+            
+            <div class="driver-info" id="driverInfo">
+                <div class="driver-avatar">👤</div>
+                <div class="driver-details">
+                    <h4 id="driverName">--</h4>
+                    <p><span class="driver-rating">⭐</span> <span id="driverRating">5.0</span></p>
+                </div>
+                <div class="vehicle-info">
+                    <div class="vehicle-plate" id="vehiclePlate">--</div>
+                    <div class="vehicle-model" id="vehicleModel">--</div>
+                </div>
+            </div>
+            
+            <div class="action-btns">
+                <button class="action-btn secondary" onclick="contactDriver()">📞 联系司机</button>
+                <button class="action-btn secondary" onclick="cancelOrder()">❌ 取消订单</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 侧边菜单 -->
+    <div class="menu-overlay" id="menuOverlay" onclick="toggleMenu()"></div>
+    <div class="side-menu" id="sideMenu">
+        <div class="menu-header">
+            <div class="user-info">
+                <div class="user-avatar">👤</div>
+                <div class="user-details">
+                    <h3 id="menuUserName">请登录</h3>
+                    <p id="menuUserPhone">--</p>
+                </div>
+            </div>
+        </div>
+        <div class="menu-items">
+            <div class="menu-item" onclick="showOrders()">
+                <span class="menu-item-icon">📋</span>
+                <span>我的订单</span>
+            </div>
+            <div class="menu-item" onclick="showWallet()">
+                <span class="menu-item-icon">💰</span>
+                <span>我的钱包</span>
+            </div>
+            <div class="menu-item" onclick="showCoupons()">
+                <span class="menu-item-icon">🎫</span>
+                <span>优惠券</span>
+            </div>
+            <div class="menu-item" onclick="showSettings()">
+                <span class="menu-item-icon">⚙️</span>
+                <span>设置</span>
+            </div>
+            <div class="menu-item" onclick="switchToDriver()">
+                <span class="menu-item-icon">🚗</span>
+                <span>切换司机端</span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 登录弹窗 -->
+    <div class="modal" id="loginModal">
+        <div class="modal-content">
+            <h2 class="modal-title">欢迎回来</h2>
+            <div class="form-group">
+                <label class="form-label">手机号</label>
+                <input type="tel" class="form-input" id="loginPhone" placeholder="请输入手机号">
+            </div>
+            <div class="form-group">
+                <label class="form-label">密码</label>
+                <input type="password" class="form-input" id="loginPassword" placeholder="请输入密码">
+            </div>
+            <button class="form-btn" onclick="login()">登录</button>
+            <div class="form-switch">
+                还没有账号？<a onclick="showRegisterModal()">立即注册</a>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 注册弹窗 -->
+    <div class="modal" id="registerModal">
+        <div class="modal-content">
+            <h2 class="modal-title">注册账号</h2>
+            <div class="form-group">
+                <label class="form-label">手机号</label>
+                <input type="tel" class="form-input" id="registerPhone" placeholder="请输入手机号">
+            </div>
+            <div class="form-group">
+                <label class="form-label">密码</label>
+                <input type="password" class="form-input" id="registerPassword" placeholder="请设置密码（至少6位）">
+            </div>
+            <button class="form-btn" onclick="register()">注册</button>
+            <div class="form-switch">
+                已有账号？<a onclick="showLoginModal()">立即登录</a>
+            </div>
+        </div>
+    </div>
+
+    <script type="text/javascript" src="https://webapi.amap.com/maps?v=2.0&key=51681e390bfb00e4a5894478980d26da&plugin=AMap.Geolocation,AMap.Geocoder,AMap.Scale,AMap.ToolBar,AMap.AutoComplete,AMap.Driving"></script>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script>
+        // 全局变量
+        let map;
+        let pickupMarker, dropoffMarker;
+        let currentOrder = null;
+        let socket = null;
+        let token = localStorage.getItem('token');
+        let user = null;
+        let selectedVehicleType = 'economy';
+        
+        // API基础URL - 自动适配本地和公网部署
+        const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+            ? `http://${window.location.hostname}:5000/api`
+            : `${window.location.protocol}//${window.location.host}/api`;
+        
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initMap();
+            initSocket();
+            loadUserInfo();
+            setupEventListeners();
+        });
+        
+        // 初始化地图（高德地图）
+        function initMap() {
+            map = new AMap.Map('map', {
+                zoom: 14,
+                center: [116.4074, 39.9042],
+                mapStyle: 'amap://styles/normal'
+            });
+            map.addControl(new AMap.Scale());
+
+            // 高德定位插件
+            var geolocation = new AMap.Geolocation({
+                enableHighAccuracy: true,
+                timeout: 10000,
+                buttonOffset: new AMap.Pixel(10, 20),
+                zoomToAccuracy: true,
+                showButton: false
+            });
+            map.addControl(geolocation);
+            geolocation.getCurrentPosition(function(status, result) {
+                if (status === 'complete') {
+                    var lat = result.position.lat;
+                    var lng = result.position.lng;
+                    map.setCenter([lng, lat]);
+                    map.setZoom(16);
+                    setPickupLocation(lat, lng);
+                } else {
+                    console.log('定位失败:', result.message);
+                }
+            });
+
+            // 点击地图设置目的地
+            map.on('click', function(e) {
+                var lat = e.lnglat.getLat();
+                var lng = e.lnglat.getLng();
+                if (!pickupMarker) {
+                    setPickupLocation(lat, lng);
+                } else {
+                    setDropoffLocation(lat, lng);
+                }
+            });
+        }
+        
+        // 初始化WebSocket
+        function initSocket() {
+            const socketUrl = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+                ? `http://${window.location.hostname}:5000`
+                : `${window.location.protocol}//${window.location.host}`;
+            socket = io(socketUrl + '/dispatch');
+            
+            socket.on('connect', () => {
+                console.log('Socket connected');
+                if (user) {
+                    socket.emit('join_passenger_room', { passenger_id: user.id });
+                }
+            });
+            
+            socket.on('order_accepted', data => {
+                showDriverInfo(data.driver);
+                updateOrderStatus('accepted', '司机已接单，正在赶来');
+            });
+            
+            socket.on('driver_arrived', data => {
+                updateOrderStatus('arrived', '司机已到达上车点');
+            });
+            
+            socket.on('ride_started', data => {
+                updateOrderStatus('in_progress', '行程进行中');
+            });
+            
+            socket.on('ride_completed', data => {
+                updateOrderStatus('completed', '行程已完成');
+                setTimeout(() => {
+                    showPaymentPanel(data.order);
+                }, 1000);
+            });
+            
+            socket.on('driver_location_update', data => {
+                updateDriverLocation(data.lat, data.lng);
+            });
+        }
+        
+        // 更新司机位置（高德地图）
+        let driverMarker = null;
+        function updateDriverLocation(lat, lng) {
+            if (driverMarker) {
+                map.remove(driverMarker);
+            }
+            driverMarker = new AMap.Marker({
+                position: new AMap.LngLat(lng, lat),
+                content: '<div style="font-size:28px;line-height:1;">🚗</div>',
+                offset: new AMap.Pixel(-14, -14)
+            });
+            map.add(driverMarker);
+        }
+        
+        // 设置上车点（高德地图）
+        function setPickupLocation(lat, lng) {
+            if (pickupMarker) {
+                map.remove(pickupMarker);
+            }
+            pickupMarker = new AMap.Marker({
+                position: new AMap.LngLat(lng, lat),
+                content: '<div style="background:#4CAF50;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,0.3);">起</div>',
+                offset: new AMap.Pixel(-15, -15)
+            });
+            map.add(pickupMarker);
+
+            // 只在 input 为空时才调逆地理编码填充（搜索选点时 input 已有值）
+            var inputEl = document.getElementById('pickupInput');
+            if (!inputEl.value.trim()) {
+                var geocoder = new AMap.Geocoder({ radius: 100, extensions: 'base' });
+                geocoder.getAddress([lng, lat], function(status, result) {
+                    if (status === 'complete' && result.regeocode) {
+                        inputEl.value = result.regeocode.formattedAddress;
+                    } else {
+                        inputEl.value = lat.toFixed(4) + ', ' + lng.toFixed(4);
+                    }
+                });
+            }
+            // 如果终点已设置，自动重算价格
+            if (dropoffMarker) calculatePrice();
+        }
+        
+        // 设置下车点（高德地图）
+        function setDropoffLocation(lat, lng) {
+            if (dropoffMarker) {
+                map.remove(dropoffMarker);
+            }
+            dropoffMarker = new AMap.Marker({
+                position: new AMap.LngLat(lng, lat),
+                content: '<div style="background:#FF5722;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:bold;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,0.3);">终</div>',
+                offset: new AMap.Pixel(-15, -15)
+            });
+            map.add(dropoffMarker);
+
+            // 只在 input 为空时才调逆地理编码填充
+            var inputEl = document.getElementById('dropoffInput');
+            if (!inputEl.value.trim()) {
+                var geocoder = new AMap.Geocoder({ radius: 100, extensions: 'base' });
+                geocoder.getAddress([lng, lat], function(status, result) {
+                    if (status === 'complete' && result.regeocode) {
+                        inputEl.value = result.regeocode.formattedAddress;
+                    }
+                });
+            }
+
+            // 计算价格
+            calculatePrice();
+        }
+
+        
+        // 计算价格（高德驾车 API 真实距离）
+        function calculatePrice() {
+            if (!pickupMarker || !dropoffMarker) return;
+
+            var pickupPos = pickupMarker.getPosition();
+            var dropoffPos = dropoffMarker.getPosition();
+
+            var driving = new AMap.Driving({
+                policy: AMap.DrivingPolicy.LEAST_TIME
+            });
+            driving.search(pickupPos, dropoffPos, function(status, result) {
+                if (status === 'complete' && result.routes && result.routes.length > 0) {
+                    var route = result.routes[0];
+                    var distanceM = route.distance;   // 米
+                    var timeS = route.time;           // 秒
+
+                    var distanceKm = (distanceM / 1000).toFixed(1);
+                    var timeMin = Math.ceil(timeS / 60);
+
+                    // 显示路程信息
+                    document.getElementById('routeDistance').textContent = distanceKm + ' 公里';
+                    document.getElementById('routeTime').textContent = timeMin + ' 分钟';
+                    document.getElementById('routeInfoBar').classList.add('show');
+
+                    // 计算各车型价格（起步价 + 每公里单价）
+                    var km = parseFloat(distanceKm);
+                    var prices = {
+                        economy:  Math.round(Math.max(10, 8  + km * 1.8)),
+                        comfort:  Math.round(Math.max(15, 12 + km * 2.5)),
+                        business: Math.round(Math.max(25, 20 + km * 4.0))
+                    };
+                    document.querySelectorAll('.vehicle-type').forEach(function(el) {
+                        var type = el.dataset.type;
+                        el.querySelector('.vehicle-price').textContent = '¥' + prices[type];
+                    });
+                } else {
+                    // 高德路线失败时降级：用直线距离估算
+                    var R = 6371;
+                    var lat1 = pickupPos.getLat() * Math.PI / 180;
+                    var lat2 = dropoffPos.getLat() * Math.PI / 180;
+                    var dLat = (dropoffPos.getLat() - pickupPos.getLat()) * Math.PI / 180;
+                    var dLng = (dropoffPos.getLng() - pickupPos.getLng()) * Math.PI / 180;
+                    var a = Math.sin(dLat/2)*Math.sin(dLat/2) + Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLng/2)*Math.sin(dLng/2);
+                    var km = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)) * 1.3; // 1.3折算实际路程
+                    km = Math.max(1, km);
+                    var prices = {
+                        economy:  Math.round(Math.max(10, 8  + km * 1.8)),
+                        comfort:  Math.round(Math.max(15, 12 + km * 2.5)),
+                        business: Math.round(Math.max(25, 20 + km * 4.0))
+                    };
+                    document.querySelectorAll('.vehicle-type').forEach(function(el) {
+                        var type = el.dataset.type;
+                        el.querySelector('.vehicle-price').textContent = '¥' + prices[type];
+                    });
+                    document.getElementById('routeDistance').textContent = km.toFixed(1) + ' 公里(估)';
+                    document.getElementById('routeInfoBar').classList.add('show');
+                }
+            });
+        }
+
+        
+        // 更新车型价格显示
+        function updateVehiclePrices(basePrice) {
+            const multipliers = { economy: 1, comfort: 1.5, business: 2.5 };
+            document.querySelectorAll('.vehicle-type').forEach(el => {
+                const type = el.dataset.type;
+                const price = Math.round(basePrice * multipliers[type]);
+                el.querySelector('.vehicle-price').textContent = `¥${price}`;
+            });
+        }
+        
+        // 叫车
+        async function callTaxi() {
+            if (!token) {
+                showLoginModal();
+                return;
+            }
+            
+            if (!pickupMarker || !dropoffMarker) {
+                alert('请选择上车点和目的地');
+                return;
+            }
+            
+            const pickupLat = pickupMarker.getPosition().getLat();
+            const pickupLng = pickupMarker.getPosition().getLng();
+            const dropoffLat = dropoffMarker.getPosition().getLat();
+            const dropoffLng = dropoffMarker.getPosition().getLng();
+            
+            try {
+                const response = await fetch(`${API_BASE}/orders`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        pickup_address: document.getElementById('pickupInput').value,
+                        pickup_lat: pickupLat,
+                        pickup_lng: pickupLng,
+                        dropoff_address: document.getElementById('dropoffInput').value,
+                        dropoff_lat: dropoffLat,
+                        dropoff_lng: dropoffLng,
+                        vehicle_type: selectedVehicleType
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.order) {
+                    currentOrder = data.order;
+                    showOrderStatusPanel();
+                    startWaitingTimer();
+                } else {
+                    alert(data.error || '叫车失败');
+                }
+            } catch (error) {
+                console.error('叫车失败:', error);
+                alert('网络错误，请重试');
+            }
+        }
+        
+        // 显示订单状态面板
+        function showOrderStatusPanel() {
+            document.getElementById('orderStatusPanel').classList.add('show');
+            document.getElementById('driverInfo').style.display = 'none';
+        }
+        
+        // 显示司机信息
+        function showDriverInfo(driver) {
+            document.getElementById('driverInfo').style.display = 'flex';
+            document.getElementById('driverName').textContent = driver.nickname;
+            document.getElementById('driverRating').textContent = driver.rating.toFixed(1);
+            if (driver.vehicle) {
+                document.getElementById('vehiclePlate').textContent = driver.vehicle.plate_number;
+                document.getElementById('vehicleModel').textContent = `${driver.vehicle.brand} ${driver.vehicle.model}`;
+            }
+        }
+        
+        // 更新订单状态
+        function updateOrderStatus(status, message) {
+            document.getElementById('statusTitle').textContent = message;
+        }
+        
+        // 等待计时器
+        let waitingTimer = null;
+        let waitingSeconds = 0;
+        
+        function startWaitingTimer() {
+            waitingSeconds = 0;
+            if (waitingTimer) clearInterval(waitingTimer);
+            
+            waitingTimer = setInterval(() => {
+                waitingSeconds++;
+                document.getElementById('statusSubtitle').textContent = `已等待 ${waitingSeconds} 秒`;
+            }, 1000);
+        }
+        
+        // 取消订单
+        async function cancelOrder() {
+            if (!currentOrder) return;
+            
+            if (!confirm('确定要取消订单吗？')) return;
+            
+            try {
+                const response = await fetch(`${API_BASE}/orders/${currentOrder.id}/cancel`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ reason: '乘客取消' })
+                });
+                
+                if (waitingTimer) clearInterval(waitingTimer);
+                document.getElementById('orderStatusPanel').classList.remove('show');
+                currentOrder = null;
+                alert('订单已取消');
+            } catch (error) {
+                console.error('取消订单失败:', error);
+            }
+        }
+        
+        // 联系司机
+        function contactDriver() {
+            alert('拨打电话功能');
+        }
+        
+        // 登录
+        async function login() {
+            const phone = document.getElementById('loginPhone').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            try {
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone, password })
+                });
+                
+                const data = await response.json();
+                if (data.token) {
+                    token = data.token;
+                    user = data.user;
+                    localStorage.setItem('token', token);
+                    closeAllModals();
+                    loadUserInfo();
+                    
+                    if (socket) {
+                        socket.emit('join_passenger_room', { passenger_id: user.id });
+                    }
+                } else {
+                    alert(data.error || '登录失败');
+                }
+            } catch (error) {
+                console.error('登录失败:', error);
+                alert('网络错误');
+            }
+        }
+        
+        // 注册
+        async function register() {
+            const phone = document.getElementById('registerPhone').value;
+            const password = document.getElementById('registerPassword').value;
+            
+            try {
+                const response = await fetch(`${API_BASE}/auth/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone, password, user_type: 'passenger' })
+                });
+                
+                const data = await response.json();
+                if (data.token) {
+                    token = data.token;
+                    user = data.user;
+                    localStorage.setItem('token', token);
+                    closeAllModals();
+                    loadUserInfo();
+                    alert('注册成功！');
+                } else {
+                    alert(data.error || '注册失败');
+                }
+            } catch (error) {
+                console.error('注册失败:', error);
+                alert('网络错误');
+            }
+        }
+        
+        // 加载用户信息
+        async function loadUserInfo() {
+            if (!token) return;
+            
+            try {
+                const response = await fetch(`${API_BASE}/auth/profile`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                const data = await response.json();
+                if (data.id) {
+                    user = data;
+                    document.getElementById('menuUserName').textContent = data.nickname;
+                    document.getElementById('menuUserPhone').textContent = data.phone;
+                }
+            } catch (error) {
+                console.error('加载用户信息失败:', error);
+            }
+        }
+        
+        // 设置事件监听
+        function setupEventListeners() {
+            // 车型选择
+            document.querySelectorAll('.vehicle-type').forEach(el => {
+                el.addEventListener('click', () => {
+                    document.querySelectorAll('.vehicle-type').forEach(t => t.classList.remove('active'));
+                    el.classList.add('active');
+                    selectedVehicleType = el.dataset.type;
+                });
+            });
+            
+            // ====== 高德 AutoComplete 搜索 ======
+            var autoComplete = new AMap.AutoComplete({ city: '全国' });
+            var activeInput = null;   // 当前正在输入的是 pickup 还是 dropoff
+
+            var pickupInput  = document.getElementById('pickupInput');
+            var dropoffInput = document.getElementById('dropoffInput');
+            var suggestBox   = document.getElementById('searchSuggestions');
+            var searchTimer  = null;
+
+            // 通用：输入时触发搜索
+            function bindInputSearch(inputEl, type) {
+                inputEl.addEventListener('focus', function() { activeInput = type; });
+                inputEl.addEventListener('input', function() {
+                    clearTimeout(searchTimer);
+                    var keyword = inputEl.value.trim();
+                    if (!keyword) { hideSuggestions(); return; }
+                    searchTimer = setTimeout(function() {
+                        autoComplete.search(keyword, function(status, result) {
+                            if (status === 'complete' && result.tips && result.tips.length > 0) {
+                                showSuggestions(result.tips, type);
+                            } else {
+                                hideSuggestions();
+                            }
+                        });
+                    }, 300);
+                });
+                inputEl.addEventListener('blur', function() {
+                    // 延迟隐藏，让点击事件先触发
+                    setTimeout(hideSuggestions, 200);
+                });
+            }
+            bindInputSearch(pickupInput,  'pickup');
+            bindInputSearch(dropoffInput, 'dropoff');
+
+            // 渲染候选列表
+            function showSuggestions(tips, type) {
+                suggestBox.innerHTML = '';
+                tips.slice(0, 8).forEach(function(tip) {
+                    if (!tip.location) return; // 过滤没有坐标的
+                    var item = document.createElement('div');
+                    item.className = 'suggestion-item';
+                    item.innerHTML =
+                        '<div class="suggestion-icon">' + (type === 'pickup' ? '🟢' : '🔴') + '</div>' +
+                        '<div class="suggestion-text">' +
+                            '<div class="suggestion-name">' + tip.name + '</div>' +
+                            '<div class="suggestion-addr">' + (tip.district || '') + (tip.address || '') + '</div>' +
+                        '</div>';
+                    item.addEventListener('click', function() {
+                        var lng = tip.location.lng;
+                        var lat = tip.location.lat;
+                        if (type === 'pickup') {
+                            pickupInput.value = tip.name;
+                            setPickupLocation(lat, lng);
+                        } else {
+                            dropoffInput.value = tip.name;
+                            setDropoffLocation(lat, lng);
+                        }
+                        hideSuggestions();
+                        map.setCenter([lng, lat]);
+                        map.setZoom(15);
+                    });
+                    suggestBox.appendChild(item);
+                });
+                if (suggestBox.children.length > 0) {
+                    suggestBox.classList.add('show');
+                } else {
+                    hideSuggestions();
+                }
+            }
+
+            function hideSuggestions() {
+                suggestBox.classList.remove('show');
+            }
+        }
+
+        
+        // UI控制
+        function toggleMenu() {
+            document.getElementById('sideMenu').classList.toggle('open');
+            document.getElementById('menuOverlay').classList.toggle('show');
+        }
+        
+        function showLoginModal() {
+            closeAllModals();
+            document.getElementById('loginModal').classList.add('show');
+        }
+        
+        function showRegisterModal() {
+            closeAllModals();
+            document.getElementById('registerModal').classList.add('show');
+        }
+        
+        function closeAllModals() {
+            document.querySelectorAll('.modal').forEach(m => m.classList.remove('show'));
+        }
+        
+        function switchToDriver() {
+            window.location.href = 'driver.html';
+        }
+        
+        function showOrders() {
+            alert('我的订单功能');
+        }
+        
+        function showWallet() {
+            alert('我的钱包功能');
+        }
+        
+        function showCoupons() {
+            alert('优惠券功能');
+        }
+        
+        function showSettings() {
+            alert('设置功能');
+        }
+        
+        // 点击弹窗外部关闭
+        document.querySelectorAll('.modal').forEach(modal => {
+            modal.addEventListener('click', e => {
+                if (e.target === modal) closeAllModals();
+            });
+        });
+    </script>
+</body>
+</html>
